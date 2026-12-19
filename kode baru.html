@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MBI-PAI — Media Belajar Interaktif Pendidikan Agama Islam</title>
+  <meta name="description" content="Pusat media pembelajaran digital Pendidikan Agama Islam untuk siswa SD kelas 1-6. Belajar PAI lebih seru, kreatif, dan interaktif!" />
+
+  <!-- Google Fonts: Fredoka & Nunito -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React & ReactDOM CDN (Production) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: #FFF9EA;
+      color: #1E293B;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .animate-float {
+      animation: floatSlow 4s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-float { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // =========================================================================
+    // [TEMPAT TEMPEL URL GOOGLE APPS SCRIPT ANDA]
+    // Tempelkan URL Web App Google Apps Script (berakhiran /exec) di bawah ini:
+    // =========================================================================
+    const DEFAULT_GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx6HpEFMSrdDiVXI3VT1EKHPFVTiGn7Q2I-ALoEP9zFvUORzbK_Yo7kV3HQuaOi6JfJ/exec"; 
+
+    // =========================================================================
+    // KONFIGURASI CACHE & DATA BAWAAN (FALLBACK)
+    // =========================================================================
+    const CACHE_KEY = "mbi_pai_sheet_cache_v3";
+    const CACHE_TTL_MS = 10 * 60 * 1000; // Cache 10 menit
+
+    const FALLBACK_IDENTITAS = {
+      nama_website: "MBI-PAI",
+      slogan: "Belajar PAI Lebih Seru, Kreatif, dan Interaktif!",
+      deskripsi: "MBI-PAI merupakan platform media pembelajaran digital Pendidikan Agama Islam yang dirancang untuk mendukung pembelajaran siswa Sekolah Dasar kelas 1–6 melalui berbagai media kreatif, interaktif, dan menyenangkan.",
+      logo: "",
+      maskot: "",
+      nama_pengelola: "Tim Pengembang Media Interaktif PAI-SD",
+      copyright: `© ${new Date().getFullYear()} MBI-PAI — Media Belajar Interaktif Pendidikan Agama Islam.`
+    };
+
+    const FALLBACK_KATEGORI = [
+      {
+        id: "elemen-1",
+        nama_kategori: "Al-Qur'an Hadis",
+        deskripsi: "Belajar membaca huruf hijaiyah, hafalan surat-surat pendek, tajwid dasar, dan hadis pilihan sehari-hari.",
+        gambar: "",
+        warna: "#159B70",
+        urutan: 1,
+        status: "aktif"
+      },
+      {
+        id: "elemen-2",
+        nama_kategori: "Akidah",
+        deskripsi: "Mengenal rukun iman, Asmaul Husna, sifat-sifat wajib Allah SWT, serta kisah keteladanan para malaikat.",
+        gambar: "",
+        warna: "#59BCEB",
+        urutan: 2,
+        status: "aktif"
+      },
+      {
+        id: "elemen-3",
+        nama_kategori: "Akhlak",
+        deskripsi: "Membiasakan perilaku terpuji, adab kepada orang tua dan guru, jujur, amanah, serta saling menghormati.",
+        gambar: "",
+        warna: "#FF9166",
+        urutan: 3,
+        status: "aktif"
+      },
+      {
+        id: "elemen-4",
+        nama_kategori: "Fikih",
+        deskripsi: "Panduan praktis tata cara bersuci (wudu & tayamum), gerakan dan bacaan salat fardu, puasa, serta zakat.",
+        gambar: "",
+        warna: "#A995E8",
+        urutan: 4,
+        status: "aktif"
+      },
+      {
+        id: "elemen-5",
+        nama_kategori: "SPI",
+        deskripsi: "Menjelajahi kisah teladan 25 Nabi dan Rasul, sejarah Nabi Muhammad SAW, serta sahabat-sahabat mulia.",
+        gambar: "",
+        warna: "#EAB308",
+        urutan: 5,
+        status: "aktif"
+      }
+    ];
+
+    const FALLBACK_MEDIA = [
+      {
+        id_media: "PAI-101",
+        judul_media: "Petualangan Huruf Hijaiyah & Harakat Dasar",
+        deskripsi: "Animasi interaktif mengenal 29 huruf hijaiyah lengkap dengan pelafalan makhraj dan permainan tebak harakat.",
+        kelas: "Kelas 1",
+        elemen_pai: "Al-Qur'an Hadis",
+        materi: "Aku Cinta Al-Qur'an",
+        jenis_media: "Film Animasi Islami",
+        thumbnail: "",
+        link_media: "https://www.youtube.com/results?search_query=belajar+huruf+hijaiyah+anak+sd",
+        unggulan: "Ya",
+        status: "aktif",
+        tanggal_upload: "2026-11-28",
+        pembuat: "Tim Kreatif MBI-PAI"
+      }
+    ];
+
+    const CLASS_CARDS_CONFIG = [
+      { kelas: "Kelas 1", nomor: "1", judul: "Kelas 1 SD", desc: "Mengenal huruf hijaiyah, rukun iman, dan doa harian.", bg: "from-[#159B70] to-[#0D7A57]", badgeBg: "bg-[#FFD65A] text-[#087F5B]", emoji: "🧒" },
+      { kelas: "Kelas 2", nomor: "2", judul: "Kelas 2 SD", desc: "Belajar wudu, bacaan salat, dan perilaku santun.", bg: "from-[#59BCEB] to-[#2B93C7]", badgeBg: "bg-white text-[#1D74A3]", emoji: "👧" },
+      { kelas: "Kelas 3", nomor: "3", judul: "Kelas 3 SD", desc: "Asmaul Husna, salat rawatib, dan kisah nabi.", bg: "from-[#FF9166] to-[#E66B3C]", badgeBg: "bg-[#FFF9EA] text-[#C84E20]", emoji: "👦" },
+      { kelas: "Kelas 4", nomor: "4", judul: "Kelas 4 SD", desc: "Surat Al-Falaq, iman kepada rasul, dan tanda balig.", bg: "from-[#A995E8] to-[#7D66C7]", badgeBg: "bg-[#FFD65A] text-[#4D3891]", emoji: "🧕" },
+      { kelas: "Kelas 5", nomor: "5", judul: "Kelas 5 SD", desc: "Hukum tajwid, saling menghargai, dan ibadah haji.", bg: "from-[#F59E0B] to-[#D97706]", badgeBg: "bg-white text-[#B45309]", emoji: "👳‍♂️" },
+      { kelas: "Kelas 6", nomor: "6", judul: "Kelas 6 SD", desc: "Qada & Qadar, zakat, infak, dan Khulafaurasyidin.", bg: "from-[#087F5B] to-[#065F46]", badgeBg: "bg-[#59BCEB] text-white", emoji: "🎓" }
+    ];
+
+    const MEDIA_TYPES = [
+      "Video Pembelajaran",
+      "Film Animasi Islami",
+      "Game Edukasi",
+      "LKPD Digital",
+      "Presentasi Interaktif",
+      "Kuis dan Evaluasi",
+      "Buku Interaktif",
+      "Media Audio"
+    ];
+
+    // =========================================================================
+    // KOMPONEN IKON LUCIDE RINGAN
+    // =========================================================================
+    function Icon({ name, size = 20, className = "" }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.lucide) {
+          const iconData = window.lucide.icons[name];
+          if (iconData) {
+            const svg = window.lucide.createElement(iconData);
+            svg.setAttribute("width", size);
+            svg.setAttribute("height", size);
+            if (className) svg.setAttribute("class", className);
+            ref.current.innerHTML = "";
+            ref.current.appendChild(svg);
+          }
+        }
+      }, [name, size, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center shrink-0" aria-hidden="true" />;
+    }
+
+    // =========================================================================
+    // UTILITY & AUTO-CONVERT LINK GAMBAR GOOGLE DRIVE / GITHUB
+    // =========================================================================
+    function normalizeText(val) {
+      return String(val ?? "").trim();
+    }
+
+    function normalizeImageUrl(url) {
+      const cleaned = normalizeText(url);
+      if (!cleaned) return "";
+
+      const driveFileMatch = cleaned.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveFileMatch && driveFileMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${driveFileMatch[1]}`;
+      }
+      const driveOpenMatch = cleaned.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+      if (driveOpenMatch && driveOpenMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${driveOpenMatch[1]}`;
+      }
+      const driveUcMatch = cleaned.match(/drive\.google\.com\/uc\?.*id=([a-zA-Z0-9_-]+)/);
+      if (driveUcMatch && driveUcMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${driveUcMatch[1]}`;
+      }
+
+      const githubBlobMatch = cleaned.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+      if (githubBlobMatch) {
+        return `https://raw.githubusercontent.com/${githubBlobMatch[1]}/${githubBlobMatch[2]}/${githubBlobMatch[3]}`;
+      }
+
+      return cleaned;
+    }
+
+    function isActiveStatus(status) {
+      const s = normalizeText(status).toLowerCase();
+      return s === "aktif" || s === "active" || s === "ya" || s === "1" || s === "true";
+    }
+
+    function isFeaturedStatus(unggulan) {
+      const u = normalizeText(unggulan).toLowerCase();
+      return u === "ya" || u === "yes" || u === "true" || u === "1" || u === "unggulan";
+    }
+
+    function normalizeKelas(kelas) {
+      const raw = normalizeText(kelas);
+      if (!raw) return "Semua Kelas";
+      if (/^[1-6]$/.test(raw)) return `Kelas ${raw}`;
+      return raw;
+    }
+
+    function safeUrl(url) {
+      const cleaned = normalizeText(url);
+      if (!cleaned) return "";
+      if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) return cleaned;
+      return `https://${cleaned}`;
+    }
+
+    function getMediaTypeStyle(jenis) {
+      const j = normalizeText(jenis).toLowerCase();
+      if (j.includes("video")) return { bg: "bg-[#FF9166]", text: "text-white", icon: "Video", gradient: "from-[#FF9166] to-[#F97316]" };
+      if (j.includes("animasi")) return { bg: "bg-[#EC4899]", text: "text-white", icon: "Film", gradient: "from-[#F472B6] to-[#DB2777]" };
+      if (j.includes("game")) return { bg: "bg-[#159B70]", text: "text-white", icon: "Gamepad2", gradient: "from-[#159B70] to-[#087F5B]" };
+      if (j.includes("lkpd")) return { bg: "bg-[#59BCEB]", text: "text-white", icon: "FileCheck2", gradient: "from-[#59BCEB] to-[#0284C7]" };
+      if (j.includes("presentasi")) return { bg: "bg-[#A995E8]", text: "text-white", icon: "Presentation", gradient: "from-[#A995E8] to-[#7C3AED]" };
+      if (j.includes("kuis") || j.includes("evaluasi")) return { bg: "bg-[#EAB308]", text: "text-slate-900", icon: "HelpCircle", gradient: "from-[#FFD65A] to-[#D97706]" };
+      if (j.includes("buku")) return { bg: "bg-[#0D9488]", text: "text-white", icon: "BookOpen", gradient: "from-[#14B8A6] to-[#0F766E]" };
+      if (j.includes("audio")) return { bg: "bg-[#6366F1]", text: "text-white", icon: "Headphones", gradient: "from-[#818CF8] to-[#4F46E5]" };
+      return { bg: "bg-[#159B70]", text: "text-white", icon: "Sparkles", gradient: "from-[#159B70] to-[#087F5B]" };
+    }
+
+    async function fetchSheetData(forceRefresh = false) {
+      const urlToUse = normalizeText(DEFAULT_GOOGLE_SCRIPT_URL);
+
+      if (!forceRefresh) {
+        try {
+          const cachedRaw = localStorage.getItem(CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached.url === urlToUse && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+              return { ...cached.data, fromCache: true };
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (!urlToUse) {
+        return {
+          media: FALLBACK_MEDIA,
+          kategori: FALLBACK_KATEGORI,
+          identitas: FALLBACK_IDENTITAS,
+          source: "fallback"
+        };
+      }
+
+      const response = await fetch(urlToUse, { method: "GET", redirect: "follow" });
+      if (!response.ok) throw new Error(`Gagal memuat spreadsheet (HTTP ${response.status})`);
+      const json = await response.json();
+
+      const rawMedia = Array.isArray(json.DATABASE_MEDIA) ? json.DATABASE_MEDIA : Array.isArray(json.media) ? json.media : [];
+      const rawKategori = Array.isArray(json.KATEGORI) ? json.KATEGORI : Array.isArray(json.kategori) ? json.kategori : [];
+      const rawIdentitasArr = Array.isArray(json.IDENTITAS) ? json.IDENTITAS : Array.isArray(json.identitas) ? json.identitas : [];
+      const rawIdentitasObj = json.IDENTITAS && !Array.isArray(json.IDENTITAS) ? json.IDENTITAS : rawIdentitasArr[0] || {};
+
+      const parsedMedia = rawMedia
+        .filter((row) => isActiveStatus(row.status) && normalizeText(row.judul_media))
+        .map((row, idx) => ({
+          id_media: normalizeText(row.id_media) || `ROW-${idx + 1}`,
+          judul_media: normalizeText(row.judul_media),
+          deskripsi: normalizeText(row.deskripsi) || "Media pembelajaran interaktif Pendidikan Agama Islam untuk siswa SD.",
+          kelas: normalizeKelas(row.kelas),
+          elemen_pai: normalizeText(row.elemen_pai) || "Al-Qur'an Hadis",
+          materi: normalizeText(row.materi) || "Materi PAI",
+          jenis_media: normalizeText(row.jenis_media) || "Media Interaktif",
+          thumbnail: normalizeImageUrl(row.thumbnail),
+          link_media: safeUrl(row.link_media),
+          unggulan: normalizeText(row.unggulan),
+          status: normalizeText(row.status) || "aktif",
+          tanggal_upload: normalizeText(row.tanggal_upload) || "2026-01-01",
+          pembuat: normalizeText(row.pembuat) || "Guru PAI"
+        }));
+
+      const parsedKategori = rawKategori.length > 0
+        ? rawKategori
+            .filter((k) => isActiveStatus(k.status) && normalizeText(k.nama_kategori))
+            .map((k, idx) => ({
+              id: normalizeText(k.id) || `kat-${idx + 1}`,
+              nama_kategori: normalizeText(k.nama_kategori),
+              deskripsi: normalizeText(k.deskripsi) || "Kumpulan media pembelajaran interaktif PAI.",
+              gambar: normalizeImageUrl(k.gambar),
+              warna: normalizeText(k.warna) || "#159B70",
+              urutan: Number(k.urutan) || idx + 1,
+              status: "aktif"
+            }))
+            .sort((a, b) => a.urutan - b.urutan)
+        : FALLBACK_KATEGORI;
+
+      const parsedIdentitas = {
+        nama_website: normalizeText(rawIdentitasObj.nama_website) || FALLBACK_IDENTITAS.nama_website,
+        slogan: normalizeText(rawIdentitasObj.slogan) || FALLBACK_IDENTITAS.slogan,
+        deskripsi: normalizeText(rawIdentitasObj.deskripsi) || FALLBACK_IDENTITAS.deskripsi,
+        logo: normalizeImageUrl(rawIdentitasObj.logo),
+        maskot: normalizeImageUrl(rawIdentitasObj.maskot),
+        nama_pengelola: normalizeText(rawIdentitasObj.nama_pengelola) || FALLBACK_IDENTITAS.nama_pengelola,
+        copyright: normalizeText(rawIdentitasObj.copyright) || FALLBACK_IDENTITAS.copyright
+      };
+
+      const resultData = {
+        media: parsedMedia.length > 0 ? parsedMedia : FALLBACK_MEDIA,
+        kategori: parsedKategori,
+        identitas: parsedIdentitas,
+        source: "spreadsheet"
+      };
+
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ url: urlToUse, timestamp: Date.now(), data: resultData }));
+      } catch (e) {}
+
+      return resultData;
+    }
+
+    // =========================================================================
+    // LOGO & MASKOT 3D BURUNG HUDHUD
+    // =========================================================================
+    function MbiPaiLogo({ logoUrl, size = "md" }) {
+      const [logoErr, setLogoErr] = useState(false);
+      useEffect(() => { setLogoErr(false); }, [logoUrl]);
+
+      const iconSize = size === "lg" ? "w-14 h-14" : "w-11 h-11";
+      const textSize = size === "lg" ? "text-3xl" : "text-2xl";
+
+      return (
+        <div className="inline-flex items-center gap-3 select-none">
+          {logoUrl && !logoErr ? (
+            <img
+              src={logoUrl}
+              alt="Logo MBI-PAI"
+              onError={() => setLogoErr(true)}
+              className={`${iconSize} rounded-2xl object-contain bg-white p-1 shadow-md`}
+            />
+          ) : (
+            <div className={`${iconSize} rounded-2xl bg-gradient-to-br from-[#159B70] via-[#087F5B] to-[#065F46] p-1.5 shadow-lg border-2 border-[#FFD65A] flex items-center justify-center relative`}>
+              <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
+                <path d="M32 6 L40 14 L52 14 L52 26 L60 34 L52 42 L52 54 L40 54 L32 62 L24 54 L12 54 L12 42 L4 34 L12 26 L12 14 L24 14 Z" fill="#FFD65A" opacity="0.25" />
+                <path d="M14 24 C20 21, 27 22, 32 26 C37 22, 44 21, 50 24 L50 45 C44 42, 37 43, 32 47 C27 43, 20 42, 14 45 Z" fill="#FFFFFF" />
+                <path d="M32 26 L32 47" stroke="#159B70" strokeWidth="2.5" strokeLinecap="round" />
+                <path d="M43 11 A7 7 0 1 0 51 19 A5.5 5.5 0 1 1 43 11 Z" fill="#FFD65A" />
+                <circle cx="51" cy="12" r="2" fill="#FFD65A" />
+              </svg>
+            </div>
+          )}
+          <div className="flex flex-col leading-none">
+            <span className={`font-display font-bold tracking-tight ${textSize} bg-gradient-to-r from-[#087F5B] via-[#159B70] to-[#0D9488] bg-clip-text text-transparent`}>
+              MBI-PAI
+            </span>
+            <span className="text-[11px] font-bold tracking-wider uppercase text-[#087F5B]/80 mt-0.5">
+              Media Belajar Interaktif
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    function IslamicGardenBackdrop() {
+      return (
+        <svg viewBox="0 0 500 480" className="w-full h-auto pointer-events-none" aria-hidden="true">
+          <defs>
+            <linearGradient id="gardenHillBg" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#38D9A9" />
+              <stop offset="100%" stopColor="#159B70" />
+            </linearGradient>
+          </defs>
+          <g opacity="0.22">
+            <path d="M55 370 L55 260 Q95 215 135 260 L135 370 Z" fill="#159B70" />
+            <rect x="42" y="210" width="12" height="160" rx="6" fill="#087F5B" />
+            <path d="M40 210 Q48 190 56 210 Z" fill="#FFD65A" />
+            <path d="M365 370 L365 260 Q405 215 445 260 L445 370 Z" fill="#159B70" />
+            <rect x="446" y="210" width="12" height="160" rx="6" fill="#087F5B" />
+            <path d="M444 210 Q452 190 460 210 Z" fill="#FFD65A" />
+          </g>
+          <g fill="#FFFFFF" opacity="0.95">
+            <circle cx="88" cy="95" r="22" />
+            <circle cx="112" cy="88" r="28" />
+            <circle cx="138" cy="96" r="20" />
+            <rect x="85" y="96" width="56" height="20" rx="10" />
+          </g>
+          <g fill="#FFFFFF" opacity="0.9">
+            <circle cx="385" cy="82" r="18" />
+            <circle cx="406" cy="76" r="24" />
+            <circle cx="428" cy="84" r="17" />
+            <rect x="383" y="84" width="48" height="17" rx="8" />
+          </g>
+          <path d="M425 135 A16 16 0 1 0 443 153 A13 13 0 1 1 425 135 Z" fill="#FFD65A" />
+          <polygon points="75,155 79,164 89,165 81,172 83,182 75,176 67,182 69,172 61,165 71,164" fill="#FFD65A" />
+          <polygon points="410,185 413,191 420,192 415,197 416,204 410,200 404,204 405,197 400,192 407,191" fill="#FF9166" />
+          <ellipse cx="250" cy="418" rx="205" ry="44" fill="url(#gardenHillBg)" />
+          <ellipse cx="250" cy="410" rx="175" ry="26" fill="#63E6BE" opacity="0.45" />
+        </svg>
+      );
+    }
+
+    function HudhudMascot({ customMaskotUrl }) {
+      const [imgErr, setImgErr] = useState(false);
+      useEffect(() => { setImgErr(false); }, [customMaskotUrl]);
+
+      if (customMaskotUrl && !imgErr) {
+        return (
+          <div className="relative w-full max-w-[460px] mx-auto select-none flex items-center justify-center">
+            <div className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#59BCEB]/30 via-[#FFD65A]/35 to-[#159B70]/25 blur-2xl" />
+            <div className="relative w-full">
+              <IslamicGardenBackdrop />
+              <div className="absolute inset-0 flex items-center justify-center pb-6">
+                <img
+                  src={customMaskotUrl}
+                  alt="Maskot Burung Hudhud MBI-PAI"
+                  onError={() => setImgErr(true)}
+                  className="w-[78%] max-h-[370px] mx-auto drop-shadow-2xl animate-float object-contain"
+                />
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="relative w-full max-w-[460px] mx-auto select-none">
+          <div className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#59BCEB]/30 via-[#FFD65A]/35 to-[#159B70]/25 blur-2xl" />
+          <svg viewBox="0 0 500 480" className="relative z-10 w-full h-auto drop-shadow-xl animate-float" role="img" aria-label="Ilustrasi 3D Maskot Burung Hudhud MBI-PAI">
+            <defs>
+              <radialGradient id="hudhudBody" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stopColor="#FFC178" />
+                <stop offset="55%" stopColor="#F58A42" />
+                <stop offset="100%" stopColor="#C95B18" />
+              </radialGradient>
+              <radialGradient id="hudhudBelly" cx="50%" cy="35%" r="65%">
+                <stop offset="0%" stopColor="#FFF7E2" />
+                <stop offset="100%" stopColor="#FDE2B8" />
+              </radialGradient>
+              <linearGradient id="paiShield" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#20C997" />
+                <stop offset="50%" stopColor="#159B70" />
+                <stop offset="100%" stopColor="#087F5B" />
+              </linearGradient>
+              <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FFE066" />
+                <stop offset="100%" stopColor="#F59F00" />
+              </linearGradient>
+              <linearGradient id="wingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#3B3355" />
+                <stop offset="100%" stopColor="#1F1A30" />
+              </linearGradient>
+              <linearGradient id="gardenHill" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#38D9A9" />
+                <stop offset="100%" stopColor="#159B70" />
+              </linearGradient>
+            </defs>
+            <ellipse cx="250" cy="415" rx="205" ry="44" fill="url(#gardenHill)" />
+            <ellipse cx="250" cy="295" rx="84" ry="96" fill="url(#hudhudBody)" />
+            <ellipse cx="250" cy="306" rx="64" ry="76" fill="url(#hudhudBelly)" />
+            <g transform="translate(250, 305)">
+              <path d="M-54 -44 L54 -44 L54 6 C54 44 0 68 0 68 C0 68 -54 44 -54 6 Z" fill="url(#paiShield)" stroke="url(#goldTrim)" strokeWidth="6" strokeLinejoin="round" />
+              <text x="0" y="14" textAnchor="middle" fill="#FFFFFF" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="32" letterSpacing="2">PAI</text>
+            </g>
+            <circle cx="250" cy="178" r="66" fill="url(#hudhudBody)" />
+            <circle cx="224" cy="176" r="19" fill="#FFFFFF" />
+            <circle cx="227" cy="176" r="11" fill="#1E293B" />
+            <circle cx="276" cy="176" r="19" fill="#FFFFFF" />
+            <circle cx="273" cy="176" r="11" fill="#1E293B" />
+            <path d="M241 190 Q250 185 259 190 L253 236 Q250 241 247 236 Z" fill="#2B2640" />
+            <g transform="translate(250, 136)">
+              <rect x="-64" y="-13" width="128" height="26" rx="13" fill="#087F5B" stroke="#FFD65A" strokeWidth="3" />
+              <rect x="-34" y="-11" width="68" height="22" rx="8" fill="#FFFFFF" />
+              <text x="0" y="5" textAnchor="middle" fill="#087F5B" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="17" letterSpacing="1.5">MBI</text>
+            </g>
+          </svg>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // KOMPONEN REUSABLE: MediaCard
+    // =========================================================================
+    function MediaCard({ item, featured = false }) {
+      const [imgError, setImgError] = useState(false);
+      useEffect(() => { setImgError(false); }, [item.thumbnail]);
+
+      const typeStyle = getMediaTypeStyle(item.jenis_media);
+      const hasValidThumb = Boolean(item.thumbnail) && !imgError;
+
+      const handleOpenMedia = (e) => {
+        if (!item.link_media) {
+          e.preventDefault();
+          alert("Tautan media ini belum diisi oleh guru di Google Spreadsheet.");
+        }
+      };
+
+      return (
+        <article
+          className={`group bg-white rounded-3xl border-2 border-slate-100 shadow-md hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col overflow-hidden ${
+            featured ? "ring-4 ring-[#FFD65A]/50" : ""
+          }`}
+        >
+          <a
+            href={item.link_media || "#jelajahi-media"}
+            target={item.link_media ? "_blank" : "_self"}
+            rel="noopener noreferrer"
+            onClick={handleOpenMedia}
+            aria-label={`Buka media ${item.judul_media}`}
+            className="relative aspect-video w-full overflow-hidden bg-slate-100 block"
+          >
+            {hasValidThumb ? (
+              <img
+                src={item.thumbnail}
+                alt={`Thumbnail ${item.judul_media}`}
+                onError={() => setImgError(true)}
+                loading="lazy"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+            ) : (
+              <div className={`w-full h-full bg-gradient-to-br ${typeStyle.gradient} p-5 flex flex-col justify-between relative overflow-hidden`}>
+                <div className="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-white/15" />
+                <div className="w-12 h-12 rounded-2xl bg-white/25 backdrop-blur-sm flex items-center justify-center text-white shadow-sm">
+                  <Icon name={typeStyle.icon} size={24} />
+                </div>
+                <p className="text-white/95 font-display font-semibold text-sm line-clamp-2 drop-shadow-sm">
+                  {item.materi}
+                </p>
+              </div>
+            )}
+
+            <span className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold shadow-md ${typeStyle.bg} ${typeStyle.text}`}>
+              <Icon name={typeStyle.icon} size={14} />
+              {item.jenis_media}
+            </span>
+
+            <span className="absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-extrabold bg-white/95 text-[#087F5B] shadow-md">
+              {item.kelas}
+            </span>
+          </a>
+
+          <div className="p-5 flex-1 flex flex-col">
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#159B70]/10 text-[#087F5B]">
+                <Icon name="BookMarked" size={13} />
+                {item.elemen_pai}
+              </span>
+              {item.materi && (
+                <span className="text-xs font-semibold text-slate-400 truncate max-w-[160px]">
+                  • {item.materi}
+                </span>
+              )}
+            </div>
+
+            <h3 className="font-display font-bold text-lg text-slate-800 leading-snug mb-2 line-clamp-2 group-hover:text-[#159B70] transition-colors">
+              {item.judul_media}
+            </h3>
+
+            <p className="text-sm text-slate-600 leading-relaxed line-clamp-3 mb-5 flex-1">
+              {item.deskripsi}
+            </p>
+
+            <a
+              href={item.link_media || "#jelajahi-media"}
+              target={item.link_media ? "_blank" : "_self"}
+              rel="noopener noreferrer"
+              onClick={handleOpenMedia}
+              className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-gradient-to-r from-[#159B70] to-[#087F5B] hover:from-[#087F5B] hover:to-[#065F46] text-white font-display font-bold text-base shadow-md hover:shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            >
+              <span>Buka Media</span>
+              <Icon name="ExternalLink" size={18} />
+            </a>
+          </div>
+        </article>
+      );
+    }
+
+    // =========================================================================
+    // MODAL POP-UP FORM KOLABORASI GURU
+    // =========================================================================
+    function TeacherCollabModal({ isOpen, onClose, kategoriList }) {
+      const initialForm = {
+        pembuat: "",
+        judul_media: "",
+        kelas: "Kelas 1",
+        elemen_pai: "Al-Qur'an Hadis",
+        materi: "",
+        jenis_media: "Video Pembelajaran",
+        deskripsi: "",
+        link_media: "",
+        thumbnail: "",
+        pin: ""
+      };
+
+      const [formData, setFormData] = useState(initialForm);
+      const [submitting, setSubmitting] = useState(false);
+      const [submitResult, setSubmitResult] = useState(null);
+
+      if (!isOpen) return null;
+
+      const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
+      };
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const endpoint = normalizeText(DEFAULT_GOOGLE_SCRIPT_URL);
+
+        if (!endpoint) {
+          setSubmitResult({
+            type: "error",
+            text: "URL Google Apps Script belum ditanam pada DEFAULT_GOOGLE_SCRIPT_URL di file index.html."
+          });
+          return;
+        }
+
+        setSubmitting(true);
+        setSubmitResult(null);
+
+        try {
+          // Menggunakan text/plain agar kompatibel dengan CORS Google Apps Script tanpa preflight error
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(formData)
+          });
+
+          const resJson = await response.json();
+          if (resJson.status === "success") {
+            setSubmitResult({
+              type: "success",
+              text: `${resJson.message} (Kode ID: ${resJson.id_media})`
+            });
+            setFormData(initialForm);
+          } else {
+            setSubmitResult({
+              type: "error",
+              text: resJson.message || "Gagal mengirim karya media."
+            });
+          }
+        } catch (err) {
+          setSubmitResult({
+            type: "error",
+            text: "Koneksi gagal. Pastikan kode Apps Script terbaru (doPost) sudah di-deploy sebagai Versi Baru."
+          });
+        } finally {
+          setSubmitting(false);
+        }
+      };
+
+      return (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-collab-title"
+        >
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border-2 border-[#159B70]/25 my-8 max-h-[92vh] overflow-y-auto">
+            {/* Header Modal */}
+            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#159B70]/15 text-[#087F5B] flex items-center justify-center">
+                  <Icon name="Send" size={24} />
+                </div>
+                <div>
+                  <h2 id="modal-collab-title" className="font-display font-bold text-2xl text-slate-900">
+                    Kirim Karya Media PAI
+                  </h2>
+                  <p className="text-sm text-slate-500">
+                    Bagikan tautan media interaktif Anda untuk siswa SD se-Nusantara.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={onClose}
+                aria-label="Tutup formulir"
+                className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"
+              >
+                <Icon name="X" size={20} />
+              </button>
+            </div>
+
+            {/* Notifikasi Hasil Kirim */}
+            {submitResult && (
+              <div
+                className={`mb-5 p-4 rounded-2xl border-2 flex items-start gap-3 ${
+                  submitResult.type === "success"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-red-50 border-red-200 text-red-900"
+                }`}
+              >
+                <Icon
+                  name={submitResult.type === "success" ? "CheckCircle2" : "AlertCircle"}
+                  size={22}
+                  className={submitResult.type === "success" ? "text-emerald-600 mt-0.5" : "text-red-600 mt-0.5"}
+                />
+                <div className="text-sm font-semibold leading-relaxed">{submitResult.text}</div>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    Nama Guru & Asal Sekolah <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="pembuat"
+                    required
+                    value={formData.pembuat}
+                    onChange={handleChange}
+                    placeholder="Contoh: Ahmad, S.Pd.I - SDN 1..."
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    Kode PIN Kontributor <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    name="pin"
+                    required
+                    value={formData.pin}
+                    onChange={handleChange}
+                    placeholder="Masukkan PIN Guru PAI"
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">
+                  Judul Media Pembelajaran <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  name="judul_media"
+                  required
+                  value={formData.judul_media}
+                  onChange={handleChange}
+                  placeholder="Contoh: Game Edukasi Urutan Rukun Wudu"
+                  className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">Kelas Sasaran</label>
+                  <select
+                    name="kelas"
+                    value={formData.kelas}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#159B70] focus:outline-none text-sm font-bold text-slate-700"
+                  >
+                    {CLASS_CARDS_CONFIG.map((c) => (
+                      <option key={c.kelas} value={c.kelas}>{c.kelas}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">Elemen PAI</label>
+                  <select
+                    name="elemen_pai"
+                    value={formData.elemen_pai}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#159B70] focus:outline-none text-sm font-bold text-slate-700"
+                  >
+                    {kategoriList.map((k) => (
+                      <option key={k.id} value={k.nama_kategori}>{k.nama_kategori}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">Jenis Media</label>
+                  <select
+                    name="jenis_media"
+                    value={formData.jenis_media}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#159B70] focus:outline-none text-sm font-bold text-slate-700"
+                  >
+                    {MEDIA_TYPES.map((jenis) => (
+                      <option key={jenis} value={jenis}>{jenis}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">
+                  Bab / Materi Pembelajaran
+                </label>
+                <input
+                  type="text"
+                  name="materi"
+                  value={formData.materi}
+                  onChange={handleChange}
+                  placeholder="Contoh: Bab 3 - Ayo Belajar Berwudu"
+                  className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">
+                  Deskripsi Singkat Media
+                </label>
+                <textarea
+                  name="deskripsi"
+                  rows="2"
+                  value={formData.deskripsi}
+                  onChange={handleChange}
+                  placeholder="Jelaskan secara singkat cara penggunaan atau isi media pembelajaran ini..."
+                  className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    Tautan / Link Media <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="url"
+                    name="link_media"
+                    required
+                    value={formData.link_media}
+                    onChange={handleChange}
+                    placeholder="https://wordwall.net/... atau https://youtu.be/..."
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    Link Gambar Thumbnail (Opsional)
+                  </label>
+                  <input
+                    type="url"
+                    name="thumbnail"
+                    value={formData.thumbnail}
+                    onChange={handleChange}
+                    placeholder="https://drive.google.com/file/d/..."
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 flex flex-col sm:flex-row items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-sm"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#159B70] to-[#087F5B] hover:from-[#087F5B] hover:to-[#065F46] text-white font-display font-bold text-base shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Icon name={submitting ? "Loader2" : "Send"} size={18} className={submitting ? "animate-spin" : ""} />
+                  <span>{submitting ? "Mengirim Karya..." : "Kirim Karya Sekarang"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // KOMPONEN UTAMA: App
+    // =========================================================================
+    function App() {
+      const [mediaList, setMediaList] = useState(FALLBACK_MEDIA);
+      const [kategoriList, setKategoriList] = useState(FALLBACK_KATEGORI);
+      const [identitas, setIdentitas] = useState(FALLBACK_IDENTITAS);
+      const [isLoading, setIsLoading] = useState(true);
+      const [errorMsg, setErrorMsg] = useState("");
+
+      const [searchQuery, setSearchQuery] = useState("");
+      const [selectedKelas, setSelectedKelas] = useState("Semua");
+      const [selectedElemen, setSelectedElemen] = useState("Semua");
+      const [selectedJenis, setSelectedJenis] = useState("Semua");
+      const [sortOrder, setSortOrder] = useState("terbaru");
+
+      const [activeSection, setActiveSection] = useState("beranda");
+      const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+      const [collabModalOpen, setCollabModalOpen] = useState(false);
+
+      const featuredScrollRef = useRef(null);
+
+      const loadAllData = async (force = false) => {
+        setIsLoading(true);
+        setErrorMsg("");
+        try {
+          const data = await fetchSheetData(force);
+          setMediaList(data.media);
+          setKategoriList(data.kategori);
+          setIdentitas(data.identitas);
+        } catch (err) {
+          setErrorMsg(err.message || "Gagal menyinkronkan data dari Google Spreadsheet.");
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+      useEffect(() => {
+        loadAllData(false);
+      }, []);
+
+      useEffect(() => {
+        const sections = ["beranda", "pilih-kelas", "jelajahi-media", "elemen-pai", "tentang", "kolaborasi"];
+        const handleScroll = () => {
+          const scrollPos = window.scrollY + 180;
+          for (const id of sections) {
+            const el = document.getElementById(id);
+            if (el && scrollPos >= el.offsetTop && scrollPos < el.offsetTop + el.offsetHeight) {
+              setActiveSection(id);
+              break;
+            }
+          }
+        };
+        window.addEventListener("scroll", handleScroll, { passive: true });
+        return () => window.removeEventListener("scroll", handleScroll);
+      }, []);
+
+      const scrollToSection = (id) => {
+        setMobileMenuOpen(false);
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      };
+
+      const handleSelectKelasFromCard = (kelasName) => {
+        setSelectedKelas(kelasName);
+        setSelectedElemen("Semua");
+        scrollToSection("jelajahi-media");
+      };
+
+      const handleSelectElemenFromCard = (elemenName) => {
+        setSelectedElemen(elemenName);
+        setSelectedKelas("Semua");
+        scrollToSection("jelajahi-media");
+      };
+
+      const handleResetFilters = () => {
+        setSearchQuery("");
+        setSelectedKelas("Semua");
+        setSelectedElemen("Semua");
+        setSelectedJenis("Semua");
+        setSortOrder("terbaru");
+      };
+
+      const filteredMedia = useMemo(() => {
+        return mediaList
+          .filter((item) => {
+            const matchKelas = selectedKelas === "Semua" || item.kelas.toLowerCase() === selectedKelas.toLowerCase();
+            const matchElemen = selectedElemen === "Semua" || item.elemen_pai.toLowerCase() === selectedElemen.toLowerCase();
+            const matchJenis = selectedJenis === "Semua" || item.jenis_media.toLowerCase() === selectedJenis.toLowerCase();
+            const q = searchQuery.trim().toLowerCase();
+            const matchSearch =
+              !q ||
+              item.judul_media.toLowerCase().includes(q) ||
+              item.deskripsi.toLowerCase().includes(q) ||
+              item.materi.toLowerCase().includes(q) ||
+              item.elemen_pai.toLowerCase().includes(q);
+            return matchKelas && matchElemen && matchJenis && matchSearch;
+          })
+          .sort((a, b) => {
+            if (sortOrder === "terbaru") return b.tanggal_upload.localeCompare(a.tanggal_upload);
+            if (sortOrder === "terlama") return a.tanggal_upload.localeCompare(b.tanggal_upload);
+            return a.judul_media.localeCompare(b.judul_media);
+          });
+      }, [mediaList, selectedKelas, selectedElemen, selectedJenis, searchQuery, sortOrder]);
+
+      const featuredMedia = useMemo(() => {
+        const featured = mediaList.filter((m) => isFeaturedStatus(m.unggulan));
+        return featured.length > 0 ? featured : mediaList.slice(0, 4);
+      }, [mediaList]);
+
+      const scrollFeaturedCarousel = (direction) => {
+        if (!featuredScrollRef.current) return;
+        const amount = direction === "left" ? -380 : 380;
+        featuredScrollRef.current.scrollBy({ left: amount, behavior: "smooth" });
+      };
+
+      const navLinks = [
+        { id: "beranda", label: "Beranda" },
+        { id: "pilih-kelas", label: "Pilih Kelas" },
+        { id: "jelajahi-media", label: "Jelajahi Media" },
+        { id: "elemen-pai", label: "Elemen PAI" },
+        { id: "tentang", label: "Tentang" },
+        { id: "kolaborasi", label: "Kolaborasi" }
+      ];
+
+      return (
+        <div className="min-h-screen flex flex-col bg-[#FFF9EA] text-slate-800">
+          {/* NAVBAR */}
+          <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b-2 border-[#159B70]/15 shadow-sm">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+              <a
+                href="#beranda"
+                onClick={(e) => { e.preventDefault(); scrollToSection("beranda"); }}
+                className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159B70] rounded-xl"
+              >
+                <MbiPaiLogo logoUrl={identitas.logo} />
+              </a>
+
+              <nav className="hidden lg:flex items-center gap-1" aria-label="Navigasi Utama">
+                {navLinks.map((link) => {
+                  const isActive = activeSection === link.id;
+                  return (
+                    <button
+                      key={link.id}
+                      onClick={() => scrollToSection(link.id)}
+                      className={`px-3.5 py-2.5 rounded-2xl font-display font-semibold text-base transition-all ${
+                        isActive
+                          ? "bg-[#159B70] text-white shadow-md"
+                          : "text-slate-700 hover:bg-[#159B70]/10 hover:text-[#087F5B]"
+                      }`}
+                    >
+                      {link.label}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  onClick={() => loadAllData(true)}
+                  title="Sinkronkan Data Terbaru"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#FFF9EA] hover:bg-[#FFD65A]/40 border border-[#FFD65A] text-slate-800 font-bold text-sm transition-colors"
+                >
+                  <Icon name="RefreshCw" size={16} className={isLoading ? "animate-spin text-[#159B70]" : "text-[#159B70]"} />
+                  <span>Sinkronkan</span>
+                </button>
+
+                <button
+                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                  aria-label="Buka menu navigasi"
+                  aria-expanded={mobileMenuOpen}
+                  className="lg:hidden w-11 h-11 rounded-2xl bg-[#159B70] text-white flex items-center justify-center shadow-md"
+                >
+                  <Icon name={mobileMenuOpen ? "X" : "Menu"} size={24} />
+                </button>
+              </div>
+            </div>
+
+            {mobileMenuOpen && (
+              <div className="lg:hidden bg-white border-t border-slate-100 px-4 pt-3 pb-5 space-y-2 shadow-xl">
+                {navLinks.map((link) => (
+                  <button
+                    key={link.id}
+                    onClick={() => scrollToSection(link.id)}
+                    className={`w-full text-left px-4 py-3.5 rounded-2xl font-display font-semibold text-base flex items-center justify-between ${
+                      activeSection === link.id ? "bg-[#159B70] text-white" : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    <Icon name="ChevronRight" size={18} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </header>
+
+          {/* SECTION 1 — HERO */}
+          <section id="beranda" className="relative overflow-hidden bg-gradient-to-b from-[#FFF9EA] via-[#F2FBF7] to-white pt-10 pb-16 lg:pt-16 lg:pb-24">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+                <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FFD65A]/45 border border-[#FFD65A] text-[#087F5B] font-bold text-sm shadow-sm">
+                    <Icon name="Sparkles" size={16} className="text-[#D97706]" />
+                    <span>{identitas.slogan}</span>
+                  </div>
+
+                  <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-slate-900 leading-[1.15]">
+                    Selamat Datang di{" "}
+                    <span className="text-[#159B70] underline decoration-[#FFD65A] decoration-8 underline-offset-4">
+                      MBI-PAI!
+                    </span>
+                  </h1>
+
+                  <p className="text-lg sm:text-xl text-slate-600 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+                    Jelajahi dunia belajar Pendidikan Agama Islam melalui video, animasi, permainan edukatif, dan media interaktif yang menyenangkan.
+                  </p>
+
+                  <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+                    <button
+                      onClick={() => scrollToSection("pilih-kelas")}
+                      className="w-full sm:w-auto min-h-[56px] px-8 py-4 rounded-2xl bg-gradient-to-r from-[#159B70] to-[#087F5B] hover:from-[#087F5B] hover:to-[#065F46] text-white font-display font-bold text-lg shadow-lg hover:shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-2.5"
+                    >
+                      <Icon name="Rocket" size={22} />
+                      <span>Mulai Belajar</span>
+                    </button>
+
+                    <button
+                      onClick={() => scrollToSection("jelajahi-media")}
+                      className="w-full sm:w-auto min-h-[56px] px-8 py-4 rounded-2xl bg-white hover:bg-[#FFD65A]/25 text-[#087F5B] border-2 border-[#159B70] font-display font-bold text-lg shadow-sm hover:shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2.5"
+                    >
+                      <Icon name="Compass" size={22} />
+                      <span>Jelajahi Media</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+                    {[
+                      { icon: "GraduationCap", text: "Belajar untuk kelas 1–6", color: "text-[#159B70] bg-[#159B70]/10" },
+                      { icon: "Gamepad2", text: "Media interaktif", color: "text-[#0284C7] bg-[#59BCEB]/15" },
+                      { icon: "Clock", text: "Bisa diakses kapan saja", color: "text-[#D97706] bg-[#FFD65A]/30" },
+                      { icon: "MonitorPlay", text: "Ramah belajar di kelas", color: "text-[#7C3AED] bg-[#A995E8]/20" }
+                    ].map((badge, i) => (
+                      <div key={i} className="bg-white/90 rounded-2xl p-3 border border-slate-100 shadow-sm flex items-center gap-2.5 text-left">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${badge.color}`}>
+                          <Icon name={badge.icon} size={18} />
+                        </div>
+                        <span className="text-xs sm:text-sm font-bold text-slate-700 leading-tight">{badge.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5">
+                  <HudhudMascot customMaskotUrl={identitas.maskot} />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 2 — PILIH KELAS */}
+          <section id="pilih-kelas" className="py-16 lg:py-20 bg-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="text-center max-w-2xl mx-auto mb-12">
+                <span className="inline-block px-4 py-1.5 rounded-full bg-[#59BCEB]/20 text-[#0369A1] font-extrabold text-xs uppercase tracking-wider mb-3">
+                  Jenjang Sekolah Dasar
+                </span>
+                <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-slate-900">
+                  Yuk, Pilih Kelasmu!
+                </h2>
+                <p className="text-slate-600 mt-3 text-base sm:text-lg">
+                  Klik kartu kelasmu untuk langsung menemukan video, kuis, dan permainan PAI sesuai pelajaran di kelas.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5">
+                {CLASS_CARDS_CONFIG.map((item) => {
+                  const countForClass = mediaList.filter((m) => m.kelas === item.kelas).length;
+                  const isSelected = selectedKelas === item.kelas;
+                  return (
+                    <div
+                      key={item.kelas}
+                      onClick={() => handleSelectKelasFromCard(item.kelas)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === "Enter" && handleSelectKelasFromCard(item.kelas)}
+                      className={`cursor-pointer rounded-3xl bg-gradient-to-br ${item.bg} p-5 text-white shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden ${
+                        isSelected ? "ring-4 ring-[#FFD65A] scale-[1.02]" : ""
+                      }`}
+                    >
+                      <div className="absolute -right-4 -top-4 text-7xl opacity-15 font-display font-bold select-none">
+                        {item.nomor}
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          <span className="text-4xl bg-white/20 w-14 h-14 rounded-2xl flex items-center justify-center backdrop-blur-sm shadow-inner">
+                            {item.emoji}
+                          </span>
+                          <span className={`px-3 py-1 rounded-full text-xs font-extrabold shadow-sm ${item.badgeBg}`}>
+                            {countForClass} Media
+                          </span>
+                        </div>
+
+                        <div className="font-display font-bold text-4xl mb-1">{item.judul}</div>
+                        <p className="text-sm text-white/90 leading-snug mb-5">{item.desc}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-2xl bg-white text-slate-900 hover:bg-[#FFF9EA] font-display font-bold text-sm shadow-md flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <span>Lihat Media</span>
+                        <Icon name="ArrowRight" size={16} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 3 — JELAJAHI MEDIA PEMBELAJARAN */}
+          <section id="jelajahi-media" className="py-16 lg:py-24 bg-[#FFF9EA]">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+                <div>
+                  <span className="inline-block px-4 py-1.5 rounded-full bg-[#159B70]/15 text-[#087F5B] font-extrabold text-xs uppercase tracking-wider mb-3">
+                    Katalog Media Digital
+                  </span>
+                  <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-slate-900">
+                    Temukan Media Belajarmu!
+                  </h2>
+                </div>
+                <p className="text-sm font-bold text-slate-500">
+                  Menampilkan <span className="text-[#159B70] text-base">{filteredMedia.length}</span> dari {mediaList.length} media aktif
+                </p>
+              </div>
+
+              {/* Search & Filter Panel */}
+              <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-md border-2 border-[#159B70]/15 mb-10 space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  <div className="lg:col-span-5 relative">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                      <Icon name="Search" size={20} />
+                    </div>
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Cari judul media, materi wudu, kisah nabi..."
+                      aria-label="Cari media pembelajaran"
+                      className="w-full min-h-[52px] pl-12 pr-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:bg-white focus:border-[#159B70] focus:outline-none text-base"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <select
+                      value={selectedKelas}
+                      onChange={(e) => setSelectedKelas(e.target.value)}
+                      aria-label="Filter berdasarkan kelas"
+                      className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#159B70] focus:outline-none font-bold text-sm text-slate-700"
+                    >
+                      <option value="Semua">Semua Kelas</option>
+                      {CLASS_CARDS_CONFIG.map((c) => (
+                        <option key={c.kelas} value={c.kelas}>{c.kelas}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="lg:col-span-3">
+                    <select
+                      value={selectedElemen}
+                      onChange={(e) => setSelectedElemen(e.target.value)}
+                      aria-label="Filter berdasarkan elemen PAI"
+                      className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#159B70] focus:outline-none font-bold text-sm text-slate-700"
+                    >
+                      <option value="Semua">Semua Elemen PAI</option>
+                      {kategoriList.map((k) => (
+                        <option key={k.id} value={k.nama_kategori}>{k.nama_kategori}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <select
+                      value={sortOrder}
+                      onChange={(e) => setSortOrder(e.target.value)}
+                      aria-label="Urutkan media"
+                      className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#159B70] focus:outline-none font-bold text-sm text-slate-700"
+                    >
+                      <option value="terbaru">Terbaru</option>
+                      <option value="terlama">Terlama</option>
+                      <option value="abjad">Judul (A–Z)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Chips Jenis Media */}
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-1">
+                  <button
+                    onClick={() => setSelectedJenis("Semua")}
+                    className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all ${
+                      selectedJenis === "Semua"
+                        ? "bg-[#159B70] text-white shadow-sm"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    Semua Jenis
+                  </button>
+                  {MEDIA_TYPES.map((jenis) => (
+                    <button
+                      key={jenis}
+                      onClick={() => setSelectedJenis(jenis)}
+                      className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all ${
+                        selectedJenis === jenis
+                          ? "bg-[#159B70] text-white shadow-sm"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {jenis}
+                    </button>
+                  ))}
+
+                  {(searchQuery || selectedKelas !== "Semua" || selectedElemen !== "Semua" || selectedJenis !== "Semua") && (
+                    <button
+                      onClick={handleResetFilters}
+                      className="ml-auto px-4 py-2 rounded-full text-xs font-extrabold bg-[#FF9166]/20 text-[#C84E20] hover:bg-[#FF9166]/30 whitespace-nowrap flex items-center gap-1"
+                    >
+                      <Icon name="RotateCcw" size={14} />
+                      Reset Filter
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {errorMsg && (
+                <div className="mb-8 p-5 rounded-3xl bg-red-50 border-2 border-red-200 text-red-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <Icon name="AlertTriangle" size={24} className="text-red-600" />
+                    <div>
+                      <p className="font-bold">Gagal memuat data terbaru</p>
+                      <p className="text-sm">{errorMsg}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => loadAllData(true)}
+                    className="px-4 py-2 rounded-xl bg-red-600 text-white font-bold text-sm"
+                  >
+                    Coba Lagi
+                  </button>
+                </div>
+              )}
+
+              {isLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm animate-pulse space-y-4">
+                      <div className="aspect-video bg-slate-200 rounded-2xl" />
+                      <div className="h-5 bg-slate-200 rounded-lg w-3/4" />
+                      <div className="h-4 bg-slate-200 rounded-lg w-full" />
+                      <div className="h-11 bg-slate-200 rounded-2xl w-full" />
+                    </div>
+                  ))}
+                </div>
+              ) : filteredMedia.length === 0 ? (
+                <div className="bg-white rounded-3xl p-12 text-center border-2 border-dashed border-slate-200 max-w-xl mx-auto">
+                  <div className="w-16 h-16 rounded-2xl bg-[#FFD65A]/40 text-[#D97706] flex items-center justify-center mx-auto mb-4">
+                    <Icon name="SearchX" size={32} />
+                  </div>
+                  <h3 className="font-display font-bold text-2xl text-slate-800 mb-2">
+                    Media Belum Ditemukan
+                  </h3>
+                  <p className="text-slate-600 mb-6">
+                    Coba ubah kata kunci pencarian atau pilih filter kelas dan elemen PAI lainnya.
+                  </p>
+                  <button
+                    onClick={handleResetFilters}
+                    className="px-6 py-3 rounded-2xl bg-[#159B70] text-white font-display font-bold shadow-md"
+                  >
+                    Tampilkan Semua Media
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
+                  {filteredMedia.map((item, idx) => (
+                    <MediaCard key={`${item.id_media}-${idx}`} item={item} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* SECTION 4 — JELAJAHI BERDASARKAN ELEMEN PAI */}
+          <section id="elemen-pai" className="py-16 lg:py-24 bg-gradient-to-b from-white to-[#F0F9FF]">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="text-center max-w-2xl mx-auto mb-12">
+                <span className="inline-block px-4 py-1.5 rounded-full bg-[#A995E8]/25 text-[#5B21B6] font-extrabold text-xs uppercase tracking-wider mb-3">
+                  5 Pilar Kurikulum PAI
+                </span>
+                <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-slate-900">
+                  Belajar Semua Materi PAI!
+                </h2>
+                <p className="text-slate-600 mt-3 text-base sm:text-lg">
+                  Pilih elemen Pendidikan Agama Islam di bawah ini untuk mendalami setiap bidang keilmuan.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+                {kategoriList.map((kat, idx) => {
+                  const icons = ["BookOpen", "HeartHandshake", "Sparkles", "Droplets", "Landmark"];
+                  const iconName = icons[idx % icons.length];
+                  const countElemen = mediaList.filter(
+                    (m) => m.elemen_pai.toLowerCase() === kat.nama_kategori.toLowerCase()
+                  ).length;
+
+                  return (
+                    <div
+                      key={kat.id}
+                      className="bg-white rounded-3xl p-6 shadow-md hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 border-2 border-slate-100 flex flex-col justify-between"
+                    >
+                      <div>
+                        <div
+                          className="w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-md mb-5"
+                          style={{ backgroundColor: kat.warna || "#159B70" }}
+                        >
+                          {kat.gambar ? (
+                            <img src={kat.gambar} alt={kat.nama_kategori} className="w-10 h-10 object-contain" />
+                          ) : (
+                            <Icon name={iconName} size={30} />
+                          )}
+                        </div>
+
+                        <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
+                          {countElemen} Media Tersedia
+                        </span>
+                        <h3 className="font-display font-bold text-xl text-slate-900 mt-1 mb-2.5">
+                          {kat.nama_kategori}
+                        </h3>
+                        <p className="text-sm text-slate-600 leading-relaxed mb-6">
+                          {kat.deskripsi}
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => handleSelectElemenFromCard(kat.nama_kategori)}
+                        className="w-full min-h-[46px] px-4 py-3 rounded-2xl font-display font-bold text-sm text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                        style={{ backgroundColor: kat.warna || "#159B70" }}
+                      >
+                        <span>Jelajahi Elemen</span>
+                        <Icon name="ArrowRight" size={16} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 5 — MEDIA UNGGULAN */}
+          <section className="py-16 lg:py-20 bg-[#FFF9EA] border-y-2 border-[#FFD65A]/40">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#FFD65A] text-slate-900 font-extrabold text-xs uppercase tracking-wider mb-3">
+                    <Icon name="Star" size={14} />
+                    Rekomendasi Guru
+                  </span>
+                  <h2 className="font-display font-bold text-3xl sm:text-4xl text-slate-900">
+                    Media Pilihan Minggu Ini!
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => scrollFeaturedCarousel("left")}
+                    aria-label="Geser ke kiri"
+                    className="w-12 h-12 rounded-2xl bg-white hover:bg-[#159B70] text-slate-700 hover:text-white border border-slate-200 shadow-sm flex items-center justify-center transition-colors"
+                  >
+                    <Icon name="ChevronLeft" size={24} />
+                  </button>
+                  <button
+                    onClick={() => scrollFeaturedCarousel("right")}
+                    aria-label="Geser ke kanan"
+                    className="w-12 h-12 rounded-2xl bg-white hover:bg-[#159B70] text-slate-700 hover:text-white border border-slate-200 shadow-sm flex items-center justify-center transition-colors"
+                  >
+                    <Icon name="ChevronRight" size={24} />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                ref={featuredScrollRef}
+                className="flex gap-6 overflow-x-auto no-scrollbar pb-4 snap-x snap-mandatory"
+              >
+                {featuredMedia.map((item, idx) => (
+                  <div
+                    key={`feat-${item.id_media}-${idx}`}
+                    className="min-w-[300px] sm:min-w-[360px] lg:min-w-[390px] snap-start"
+                  >
+                    <MediaCard item={item} featured={true} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 6 — PETUALANGAN BELAJAR */}
+          <section className="py-16 lg:py-24 bg-gradient-to-br from-[#159B70] via-[#087F5B] to-[#065F46] text-white relative overflow-hidden">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+              <div className="bg-white/10 backdrop-blur-md border-2 border-white/20 rounded-[2.5rem] p-8 sm:p-12 lg:p-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center shadow-2xl">
+                <div className="lg:col-span-5">
+                  <HudhudMascot customMaskotUrl={identitas.maskot} />
+                </div>
+
+                <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+                  <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFD65A] text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                    <Icon name="Compass" size={15} />
+                    Pemandu Belajar Ceria
+                  </span>
+
+                  <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl leading-tight">
+                    Siap Bertualang Bersama Hudhud?
+                  </h2>
+
+                  <p className="text-lg sm:text-xl text-emerald-50 leading-relaxed">
+                    “Setiap media adalah petualangan baru. Ayo belajar, bermain, dan menemukan ilmu bersama!”
+                  </p>
+
+                  <div className="pt-2">
+                    <button
+                      onClick={() => scrollToSection("jelajahi-media")}
+                      className="min-h-[56px] px-8 py-4 rounded-2xl bg-[#FFD65A] hover:bg-[#FACC15] text-slate-900 font-display font-bold text-lg shadow-xl hover:shadow-2xl active:scale-[0.98] transition-all inline-flex items-center gap-3"
+                    >
+                      <Icon name="PlayCircle" size={24} />
+                      <span>Mulai Petualangan</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 7 — TENTANG MBI-PAI */}
+          <section id="tentang" className="py-16 lg:py-24 bg-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                <div className="lg:col-span-6 space-y-5">
+                  <span className="inline-block px-4 py-1.5 rounded-full bg-[#159B70]/15 text-[#087F5B] font-extrabold text-xs uppercase tracking-wider">
+                    Tentang Platform
+                  </span>
+                  <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-slate-900">
+                    Apa Itu MBI-PAI?
+                  </h2>
+                  <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
+                    {identitas.deskripsi}
+                  </p>
+                  <div className="p-5 rounded-3xl bg-[#FFF9EA] border-2 border-[#FFD65A]/60">
+                    <p className="text-sm font-bold text-[#087F5B] flex items-center gap-2">
+                      <Icon name="Sparkles" size={18} />
+                      Belajar PAI Interaktif Kelas 1–6 SD
+                    </p>
+                    <p className="text-sm text-slate-600 mt-1">
+                      Mendukung pembelajaran digital di kelas melalui Interactive Flat Panel (IFP), komputer sekolah, maupun perangkat gawai di rumah.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {[
+                    {
+                      icon: "Smile",
+                      title: "Akses Mudah bagi Siswa",
+                      desc: "Memudahkan siswa mengakses media pembelajaran PAI dengan tampilan ramah anak.",
+                      color: "bg-[#159B70]/10 text-[#159B70]"
+                    },
+                    {
+                      icon: "Monitor",
+                      title: "Optimal di IFP & Kelas",
+                      desc: "Membantu guru memanfaatkan teknologi dan layar sentuh kelas dalam pembelajaran.",
+                      color: "bg-[#59BCEB]/15 text-[#0284C7]"
+                    },
+                    {
+                      icon: "Sparkles",
+                      title: "Belajar Aktif & Seru",
+                      desc: "Meningkatkan pengalaman belajar yang aktif, interaktif, dan menyenangkan.",
+                      color: "bg-[#FFD65A]/35 text-[#B45309]"
+                    },
+                    {
+                      icon: "Layers",
+                      title: "Lengkap Kelas 1–6 SD",
+                      desc: "Mendukung pembelajaran PAI seluruh jenjang kelas 1 sampai 6 Sekolah Dasar.",
+                      color: "bg-[#A995E8]/25 text-[#6D28D9]"
+                    }
+                  ].map((goal, idx) => (
+                    <div key={idx} className="p-6 rounded-3xl bg-slate-50 border border-slate-100 hover:shadow-md transition-shadow">
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 ${goal.color}`}>
+                        <Icon name={goal.icon} size={24} />
+                      </div>
+                      <h3 className="font-display font-bold text-lg text-slate-900 mb-1.5">{goal.title}</h3>
+                      <p className="text-sm text-slate-600 leading-relaxed">{goal.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 8 — KOLABORASI GURU (SEBELUM FOOTER) */}
+          <section id="kolaborasi" className="py-16 lg:py-20 bg-[#FFF9EA] border-t-2 border-[#FFD65A]/40">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="bg-white rounded-[2.5rem] p-8 sm:p-12 shadow-xl border-2 border-[#159B70]/20 text-center space-y-6 relative overflow-hidden">
+                <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-[#159B70] to-[#087F5B] text-white flex items-center justify-center mx-auto shadow-lg">
+                  <Icon name="Users" size={32} />
+                </div>
+
+                <div className="space-y-3 max-w-2xl mx-auto">
+                  <span className="inline-block px-4 py-1.5 rounded-full bg-[#FFD65A]/50 text-[#087F5B] font-extrabold text-xs uppercase tracking-wider">
+                    Ruang Berbagi Guru PAI
+                  </span>
+                  <h2 className="font-display font-bold text-3xl sm:text-4xl text-slate-900">
+                    Punya Media Pembelajaran PAI Kreatif?
+                  </h2>
+                  <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
+                    Mari berkolaborasi memperkaya khazanah belajar siswa SD! Kirimkan tautan video pembelajaran, game Wordwall, kuis interaktif, atau LKPD digital karya Bapak/Ibu Guru.
+                  </p>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    onClick={() => setCollabModalOpen(true)}
+                    className="min-h-[56px] px-8 py-4 rounded-2xl bg-gradient-to-r from-[#FF9166] to-[#F97316] hover:from-[#F97316] hover:to-[#EA580C] text-white font-display font-bold text-lg shadow-lg hover:shadow-xl active:scale-[0.98] transition-all inline-flex items-center gap-3"
+                  >
+                    <Icon name="PlusCircle" size={24} />
+                    <span>Kirim Karya Media</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 9 — FOOTER */}
+          <footer className="bg-[#087F5B] text-white pt-14 pb-10 relative overflow-hidden mt-auto">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-white/15">
+                <div className="md:col-span-7 space-y-4">
+                  <div className="inline-block bg-white px-4 py-2.5 rounded-2xl shadow-md">
+                    <MbiPaiLogo logoUrl={identitas.logo} />
+                  </div>
+                  <p className="text-emerald-100 text-base font-semibold">
+                    “{identitas.slogan}”
+                  </p>
+                  <p className="text-sm text-emerald-200/90">
+                    Dikelola oleh: <strong className="text-white">{identitas.nama_pengelola}</strong>
+                  </p>
+                </div>
+
+                <div className="md:col-span-5 space-y-3">
+                  <h3 className="font-display font-bold text-lg text-[#FFD65A]">Navigasi Cepat</h3>
+                  <ul className="grid grid-cols-2 gap-2 text-sm text-emerald-100">
+                    {navLinks.map((link) => (
+                      <li key={link.id}>
+                        <button
+                          onClick={() => scrollToSection(link.id)}
+                          className="hover:text-[#FFD65A] transition-colors flex items-center gap-1.5"
+                        >
+                          <Icon name="ChevronRight" size={14} />
+                          {link.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-emerald-100/90">
+                <p>{identitas.copyright}</p>
+                <p>Tahun Ajaran {new Date().getFullYear()} • Islamic Kids Interactive Learning World</p>
+              </div>
+            </div>
+          </footer>
+
+          {/* MODAL POP-UP FORM KOLABORASI GURU */}
+          <TeacherCollabModal
+            isOpen={collabModalOpen}
+            onClose={() => setCollabModalOpen(false)}
+            kategoriList={kategoriList}
+          />
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
